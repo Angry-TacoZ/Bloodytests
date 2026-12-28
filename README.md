@@ -61,14 +61,13 @@ of machine setup declared.
   Blood version unverified during the attempt (0.0.25 in later diagnostics).
   No WebAssembly module was produced.
 
-- [antigravity-gemini-neon-high](antigravity-gemini-neon-high/) — Antigravity Gemini Neon High example
-  (two-model harness: `gemini-4-neon-high` planner + `gemini-helium-high` executor).
-  Open `antigravity-gemini-neon-high/index.html` in a browser. No server
-  needed. The Blood program is embedded in the page.
+- [antigravity-neon-high-orch-helium-high-subagent](antigravity-neon-high-orch-helium-high-subagent/) — Antigravity Neon High (orchestrator/planner) + Helium High (executor/sub-model) example.
+  Open `antigravity-neon-high-orch-helium-high-subagent/index.html` in a browser. No server
+  needed. The Blood program is embedded in the page (original corner label `Antigravity Gemini Neon High example` and media preserved untouched from PR #2).
   Or serve the folder: `python -m http.server 8765`, then
   open http://localhost:8765/.
-  Notes: [Bloodeval.md](antigravity-gemini-neon-high/Bloodeval.md),
-  [Bloodlearnings.md](antigravity-gemini-neon-high/Bloodlearnings.md).
+  Notes: [Bloodeval.md](antigravity-neon-high-orch-helium-high-subagent/Bloodeval.md),
+  [Bloodlearnings.md](antigravity-neon-high-orch-helium-high-subagent/Bloodlearnings.md).
   Blood 0.0.25, WebAssembly module 27,725 bytes.
   Result: 4/4 native tests green at 2,048 particles (Round 1 VM hit `trap 7` on 3/4), 0 lint findings, 0 page/JS console errors or warnings (4 SwiftShader GL driver `ReadPixels` warnings in headless Chromium, verifier exit 2), 60.7–60.9 FPS.
 

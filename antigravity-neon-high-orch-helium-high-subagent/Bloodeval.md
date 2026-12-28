@@ -2,12 +2,12 @@
 
 - **Task**: Build the blood-lang.org WebAssembly fluid simulation locally in Blood, targeting 2,048 particles, glossy red goo mass on dark background, satellite droplets, faint stars, click splash, hold-and-drag pull, release settle, self-contained `index.html`, corner label only, 5 screenshots, and `demo.mp4`.
 - **Agent / model**: Antigravity — two-model plan/execute harness: **Gemini Neon High** (`gemini-4-neon-high`, planning model — 19 steps: initial planning, read-only environment/guide inspection, mid-run review, PR planning) + **Gemini Helium High** (`gemini-helium-high`, execution model — 61 steps: ~80% of output tokens and 100% of file writes/edits, Blood/WASM builds, visual tuning rounds, and authoring `Bloodeval.md`/`Bloodlearnings.md`).
-- **Folder name**: `antigravity-gemini-neon-high` (the starter prompt passed `<agent-model>` literally; following `AGENTS.md` naming rules I used the user-selected display model `antigravity-gemini-neon-high` and corner label `Antigravity Gemini Neon High example`).
+- **Folder name**: `antigravity-neon-high-orch-helium-high-subagent` (originally created as `antigravity-gemini-neon-high` in PR #2 and renamed in a follow-up PR so the folder name reflects both Antigravity models: Neon High orchestrator/planner + Helium High executor/sub-model; the original `index.html` corner label `Antigravity Gemini Neon High example`, Blood sources, and media were preserved untouched).
 - **Date**: 2026-12-28
 - **Blood version**: `blood 0.0.25 (store vintage #e480e909)`
 - **Environment**: Windows 11 host with WSL2 `Ubuntu-22.04` (reused preinstalled `/home/angrytacoz/.blood/bin/blood`, `~/llvm`, `~/wrap`, `~/sysroot` per `AGENTS.md` "This computer"); Node.js `v24.13.1` (Windows); Playwright-cached Chromium `chromium-1255` (`chrome.exe`) driven via raw CDP over Node's built-in `WebSocket` (no npm installs); `ffmpeg` / `ffprobe` on Windows PATH. Harness used Antigravity's two-model plan/execute split noted above.
-- **Working-copy path**: `C:\Users\angry\bloody-work\antigravity-gemini-neon-high-work`
-- **Version folder path**: `C:\Users\angry\bloody-work\antigravity-gemini-neon-high-work\antigravity-gemini-neon-high`
+- **Working-copy path**: `C:\Users\angry\bloody-work\antigravity-gemini-neon-high-work` (historical clone path used during the run)
+- **Version folder path**: `C:\Users\angry\bloody-work\antigravity-gemini-neon-high-work\antigravity-neon-high-orch-helium-high-subagent` (originally `...\antigravity-gemini-neon-high` during capture/verification)
 - **Reference screenshot**: `reference.png` (self-captured from `https://blood-lang.org/` section `#wasm`)
 
 ## Time, measured from file timestamps
@@ -120,7 +120,7 @@
   - **Release settle**: release pointer, wait `3.2 s`; mass returns to center reforming dual lobes, bridge, and surrounding droplets -> `shots/settle.png`.
   - **Phone**: portrait `390×844` (DPR 2) frames the full simulation centered with corner label readable -> `shots/phone.png`.
 
-### Exact rebuild commands (run from `antigravity-gemini-neon-high/` in WSL2)
+### Exact rebuild commands (run from `antigravity-neon-high-orch-helium-high-subagent/` in WSL2)
 ```bash
 export PATH="$HOME/wrap:$HOME/llvm/bin:$HOME/.blood/bin:$PATH"
 blood check
