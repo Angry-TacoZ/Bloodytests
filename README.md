@@ -7,6 +7,41 @@ drag pulls. Each version lives in its own folder with its
 simulation, its eval notes (time and process), and its
 learnings. Compare folder by folder.
 
+## What each agent was asked to do
+
+Every agent receives the identical brief. Full text:
+[AGENTS.md](AGENTS.md). Short version:
+
+- Build the fluid simulation from the blood-lang.org
+  WebAssembly section locally, in Blood, as close to the
+  reference as possible. Click splashes. Hold and drag pulls.
+- Simulation logic in Blood, compiled to WebAssembly.
+  Page shows the simulation only, plus one small corner
+  label: `<Agent> <model> example`.
+- Deliver one self-contained `index.html` that opens from
+  disk, with the Blood source beside it in the same folder.
+- Prove it: Blood check, test, and lint green. Browser
+  screenshots (idle, splash, pull, settle, phone). One
+  short interaction video. Clean console.
+
+## How each entry is evaluated
+
+Every version folder contains the same two files.
+Templates: [Bloodeval.md template](AGENTS.md#required-file-bloodevalmd),
+[Bloodlearnings.md template](AGENTS.md#required-file-bloodlearningsmd).
+
+- `Bloodeval.md` — measured time breakdown, iteration
+  log, verified result, media evidence, gaps. Times come
+  from file timestamps and command logs only.
+- `Bloodlearnings.md` — setup that works, syntax rules
+  with sources, tuning log, open items.
+
+Same fields in every entry, so time, process, and result
+compare directly across agents. Fairness rules also live
+in [AGENTS.md](AGENTS.md): no peeking at other entries
+before finishing your own, test engines named, any reuse
+of machine setup declared.
+
 ## Versions
 
 - [muse-ember-1.1](muse-ember-1.1/) — Muse ember 1.1 example.
