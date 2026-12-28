@@ -136,12 +136,17 @@ For each new agent, in order:
    times, or other agents' results:
 
    ```text
-   Read AGENTS.md at the root of your working copy and
-   follow it exactly, from the brief to the verification
-   gates.
-
+   Source repository: https://github.com/Angry-TacoZ/Bloodytests
    Your working copy is: <absolute path to stripped clone>
    Your version folder name is: <agent-model>
+
+   If your working copy does not exist yet: clone the
+   source repository to that path, delete every version
+   folder in it (keep AGENTS.md, README.md, assets), and
+   only then read anything. If it already exists, owner
+   prepared it stripped. Either way, read AGENTS.md at
+   the root of your working copy and follow it exactly,
+   from the brief to the verification gates.
 
    Rules in AGENTS.md govern everything else, including
    what you may read, what you must record, and when to
