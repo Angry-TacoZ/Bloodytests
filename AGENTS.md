@@ -89,15 +89,30 @@ Do not copy another agent's screenshot or folder.
 
 You own your setup. The owner does no per-agent prep.
 
-1. Clone the source repository to your standard work
-   path on this computer:
-   `C:\Users\angry\bloody-work\<your-folder>-work`.
+1. Clone with sparse checkout, so other version folders
+   are never downloaded into your working tree. Standard
+   method, tested in Codex Run 2 after clone-plus-delete
+   was rejected by policy twice:
+
+   ```powershell
+   Set-Location C:\Users\angry\bloody-work
+   git clone --quiet --no-checkout https://github.com/Angry-TacoZ/Bloodytests.git <your-folder>-work
+   Set-Location <your-folder>-work
+   git sparse-checkout set --no-cone '/AGENTS.md' '/README.md' '/assets/'
+   git checkout --quiet
+   ```
+
    If your harness requires an opened workspace elsewhere,
-   clone inside that workspace instead and record the
-   actual path. The path is not graded. The record is.
-2. Delete every version folder in your clone. Keep
-   `AGENTS.md`, `README.md`, `assets`, and `.git`.
-   Do not read anything else in the clone before this.
+   run the same commands inside that workspace instead
+   and record the actual path. The path is not graded.
+   The record is.
+2. Verify your clone contains only `.git`, `AGENTS.md`,
+   `README.md`, and `assets`. Do not read anything else
+   in the clone before this. Fallback, only if sparse
+   checkout is unavailable in your Git version: full
+   clone, then delete every version folder, then verify
+   the same four entries. Record any fallback use in
+   your Bloodeval Setup.
 3. Verify tools: `blood --version` in WSL (PATH line in
    This computer below), and one screenshot-capable
    browser available.
