@@ -1,0 +1,358 @@
+namespace fluid
+
+/// One fluid particle. The JavaScript side owns the buffer and reads it as
+/// four consecutive f32 values per particle: x, y, velocity x, velocity y.
+/// @repr(C) pins that field order and packing across the boundary.
+@repr(C)
+@derive(Copy)
+pub struct Particle { x: f32, y: f32, vx: f32, vy: f32 }
+
+/// Square root by Newton iteration, seeded by magnitude so the small
+/// squared distances in the hot loop converge well inside ten rounds.
+priv fn fsqrt(x: f32) -> f32 {
+    if x <= 0.0 { return 0.0 }
+    let seed: f32 = if x > 0.0625 { x } else { 0.0625 }
+    loop (i: u64 = 0, y: f32 = seed) {
+        if i >= 10 { break y }
+        continue(i + 1, 0.5 * (y + x / y))
+    }
+}
+
+/// Deterministic hash mapped to [0, 1). Used for splash jitter.
+@overflow(wrap)
+priv fn hash01(seed: u64, i: u64) -> f32 {
+    let h: u64 = (seed + i * 11400714819323198485) * 2685821657736338717
+    let cut: u64 = (h >> 12) % 16777216
+    cut.to_f32() / 16777216.0
+}
+
+/// Momentum reach: about 2.4 particle spacings in a packed disc.
+/// Spacing shrinks as the square root of the count grows.
+pub fn reach(len: u64) -> f32 {
+    if len == 0 { return 0.01485 }
+    0.672 / fsqrt(len.to_f32())
+}
+
+/// Neighbour momentum sharing plus one-sided pressure. Pairs closer
+/// than the rest distance push apart. Stretched pairs get no kick:
+/// attraction here contracts the disc edge inward like surface
+/// tension and fights the anchor springs. Anchors provide cohesion.
+/// Velocities partially equalise, which reads as viscosity.
+pub fn share_momentum(mut drops: [Particle], radius: f32) {
+    let r2: f32 = radius * radius
+    let rest: f32 = radius * 0.50
+    for i in 0..drops.len() {
+        for j in (i + 1)..drops.len() {
+            let dx: f32 = drops[j].x - drops[i].x
+            let dy: f32 = drops[j].y - drops[i].y
+            let d2: f32 = dx * dx + dy * dy
+            if d2 < r2 && d2 > 0.00000001 {
+                let d: f32 = fsqrt(d2)
+                let diff: f32 = (d - rest) / radius
+                let nx: f32 = dx / d
+                let ny: f32 = dy / d
+                let avx: f32 = (drops[i].vx + drops[j].vx) * 0.5
+                let avy: f32 = (drops[i].vy + drops[j].vy) * 0.5
+                let kick: f32 = if diff < 0.0 { diff * 0.10 } else { 0.0 }
+                drops[i].vx += (avx - drops[i].vx) * 0.15 + nx * kick
+                drops[i].vy += (avy - drops[i].vy) * 0.15 + ny * kick
+                drops[j].vx += (avx - drops[j].vx) * 0.15 - nx * kick
+                drops[j].vy += (avy - drops[j].vy) * 0.15 - ny * kick
+            }
+        }
+    }
+}
+
+/// Integration step. Every particle has a home anchor: a point on the
+/// slowly rotating disc, recomputed from its index each step. A spring
+/// pulls the particle to its anchor. That spring is the long-range tie
+/// neighbour forces lack: without it the fluid phases into separate
+/// droplets at rest spacing. Hand forces ride on top.
+/// hand_state 0 = no hand, 1 = held (pull), 2 = splash pulse (one step).
+/// Coordinates: x in [0, 1], y in [0, hgt], origin top-left.
+/// (acx, acy) is the anchor centre. (rot_c, rot_s) rotates anchors.
+pub fn drift(mut drops: [Particle], hx: f32, hy: f32, hstate: u32, seed: u32, acx: f32, acy: f32, rad: f32, rot_c: f32, rot_s: f32, dt: f32, hgt: f32) {
+    let n: u64 = drops.len()
+    if n == 0 { return }
+    let pull_r: f32 = 0.24
+    let dirx: f32 = 1.0
+    let diry: f32 = 0.0
+    for _t in 0..(seed % 64) {
+        let nd = spin(dirx, diry)
+        dirx = nd.0
+        diry = nd.1
+    }
+    for i in 0..n {
+        let p: Particle = drops[i]
+        let adx: f32 = dirx * rot_c - diry * rot_s
+        let ady: f32 = dirx * rot_s + diry * rot_c
+        let ap = anchor_pos(i, n, acx, acy, rad, adx, ady)
+        let ax: f32 = ap.0
+        let ay: f32 = ap.1
+        p.vx *= 0.97
+        p.vy *= 0.97
+        p.vx += (ax - p.x) * 14.0 * dt
+        p.vy += (ay - p.y) * 14.0 * dt
+        if hstate != 0 {
+            let hr: f32 = if hstate == 2 { 0.13 } else { pull_r }
+            let hr2: f32 = hr * hr
+            let dx: f32 = hx - p.x
+            let dy: f32 = hy - p.y
+            let d2: f32 = dx * dx + dy * dy
+            if d2 < hr2 {
+                let fall: f32 = 1.0 - fsqrt(d2) / hr
+                if hstate == 2 {
+                    let h1: f32 = hash01(seed.to_u64() + 99, i)
+                    let h2: f32 = hash01(seed.to_u64() + 7, i * 3 + 1)
+                    let k1: f32 = fall * 5.5 * (0.4 + h1 * 1.3)
+                    let k2: f32 = fall * 5.5 * (h2 - 0.5) * 1.4
+                    p.vx += -dx * k1 + dy * k2
+                    p.vy += -dy * k1 - dx * k2
+                } else {
+                    let k: f32 = fall * 17.0 * dt
+                    p.vx += dx * k
+                    p.vy += dy * k
+                }
+            }
+        }
+        let cdx: f32 = p.x - acx
+        let cdy: f32 = p.y - acy
+        if cdx * cdx + cdy * cdy > 0.09 {
+            p.vx -= cdx * 9.0 * dt
+            p.vy -= cdy * 9.0 * dt
+        }
+        let spd2: f32 = p.vx * p.vx + p.vy * p.vy
+        if spd2 > 1.44 {
+            let m: f32 = 1.2 / fsqrt(spd2)
+            p.vx *= m
+            p.vy *= m
+        }
+        p.x += p.vx * dt
+        p.y += p.vy * dt
+        if p.x < 0.008 { p.x = 0.008; p.vx = -p.vx * 0.4 }
+        if p.x > 0.992 { p.x = 0.992; p.vx = -p.vx * 0.4 }
+        if p.y < 0.008 { p.y = 0.008; p.vy = -p.vy * 0.4 }
+        if p.y > hgt - 0.008 { p.y = hgt - 0.008; p.vy = -p.vy * 0.4 }
+        drops[i] = p
+        let nd = spin(dirx, diry)
+        dirx = nd.0
+        diry = nd.1
+        if (i + 1) % 64 == 0 {
+            let m: f32 = fsqrt(dirx * dirx + diry * diry)
+            if m > 0.0 { dirx = dirx / m; diry = diry / m }
+        }
+    }
+}
+
+/// One simulation step. Momentum sharing runs inside the body group
+/// and the spray group. Integration then springs every particle to
+/// its rotating anchor. A held hand shifts the anchor centre toward
+/// the hand, so the blob stretches instead of tearing apart.
+pub fn move_fluid(mut drops: [Particle], hand_x: f32, hand_y: f32, hand_state: u32, seed: u32, rad: f32, rot_c: f32, rot_s: f32, dt: f32, hgt: f32) {
+    let radius: f32 = reach(drops.len())
+    let n: u64 = drops.len() * 3 / 4
+    let cx: f32 = 0.56
+    let cy: f32 = hgt * 0.40
+    let acx: f32 = if hand_state == 1 { cx + (hand_x - cx) * 0.45 } else { cx }
+    let acy: f32 = if hand_state == 1 { cy + (hand_y - cy) * 0.45 } else { cy }
+    share_momentum(mut drops[..n], radius)
+    share_momentum(mut drops[n..], radius)
+    drift(mut drops, hand_x, hand_y, hand_state, seed, acx, acy, rad, rot_c, rot_s, dt, hgt)
+}
+
+/// Rotate a unit direction by the golden angle (137.508 degrees).
+/// Pure multiply-add: no trig functions needed. cos and sin of the
+/// golden angle, precomputed as constants.
+priv fn spin(dx: f32, dy: f32) -> (f32, f32) {
+    (dx * -0.7373689 - dy * 0.6754903, dx * 0.6754903 + dy * -0.7373689)
+}
+
+/// Anchor point for particle i. Body particles sit on a wobbled disc:
+/// radius modulated by harmonic terms in the unit direction, which
+/// needs no trig (cos2, cos3, sin3 as polynomials in dx, dy).
+/// A few spray particles form small droplet clusters outside the disc.
+/// Shared by init and drift so anchors always match placements.
+priv fn anchor_pos(i: u64, n: u64, cx: f32, cy: f32, rad: f32, dx: f32, dy: f32) -> (f32, f32) {
+    let rr0: f32 = rad * fsqrt((i.to_f32() + 0.5) / n.to_f32())
+    let c2: f32 = 2.0 * dx * dx - 1.0
+    let c3: f32 = 4.0 * dx * dx * dx - 3.0 * dx
+    let s3: f32 = 3.0 * dy - 4.0 * dy * dy * dy
+    let dn: f32 = if dy > 0.0 { dy } else { 0.0 }
+    let up: f32 = if dy < 0.0 { 0.0 - dy } else { 0.0 }
+    let under: f32 = dn * dn * (1.0 - dx * dx)
+    let crest: f32 = up * up * (1.0 - dx * dx)
+    let rr: f32 = rr0 * (1.0 + 0.07 * c2 + 0.045 * c3 + 0.03 * s3 - 0.20 * under + 0.10 * crest)
+    if i >= n * 3 / 4 {
+        let k: u64 = i % 97
+        if k >= 3 && k < 19 && (i / 97) % 5 != 2 {
+            let mult: f32 = 1.18 + 0.07 * ((i / 97) % 4).to_f32()
+            let perp: f32 = (k.to_f32() - 10.5) * 0.003
+            let along: f32 = ((k % 3).to_f32() - 1.0) * 0.003
+            return (cx + dx * rad * mult - dy * perp + dx * along, cy + dy * rad * mult + dx * perp + dy * along)
+        }
+    }
+    (cx + dx * rr * 1.12, cy + dy * rr)
+}
+
+/// Fill the buffer with a packed disc of still particles at (cx, cy).
+/// Phyllotaxis spiral: radius grows with the square root of the index,
+/// direction rotates by the golden angle. Even coverage, exact count,
+/// no clumping. The seed only rotates the starting direction.
+@export("fluid_init")
+pub fn fluid_init(mut drops: [Particle], cx: f32, cy: f32, rad: f32, seed: u64) {
+    let n: u64 = drops.len()
+    if n == 0 { return }
+    let dirx: f32 = 1.0
+    let diry: f32 = 0.0
+    for _t in 0..(seed % 64) {
+        let nd = spin(dirx, diry)
+        dirx = nd.0
+        diry = nd.1
+    }
+    for i in 0..n {
+        let ap = anchor_pos(i, n, cx, cy, rad, dirx, diry)
+        drops[i] = Particle { x: ap.0, y: ap.1, vx: 0.0, vy: 0.0 }
+        let nd = spin(dirx, diry)
+        dirx = nd.0
+        diry = nd.1
+        if (i + 1) % 64 == 0 {
+            let m: f32 = fsqrt(dirx * dirx + diry * diry)
+            if m > 0.0 { dirx = dirx / m; diry = diry / m }
+        }
+    }
+}
+
+/// JavaScript entry point. Buffer crosses as (pointer, count).
+/// hand_state: 0 none, 1 held pull, 2 splash pulse for this step only.
+/// seed must match fluid_init. (rot_c, rot_s) is the anchor rotation.
+@export("fluid_step")
+pub fn fluid_step(mut drops: [Particle], hand_x: f32, hand_y: f32, hand_state: u32, seed: u32, rad: f32, rot_c: f32, rot_s: f32, dt: f32, hgt: f32) {
+    move_fluid(mut drops, hand_x, hand_y, hand_state, seed, rad, rot_c, rot_s, dt, hgt)
+}
+
+/// Keep-alive anchor, same pattern as the wasm bench: a cdylib rooted
+/// at one function closes only over what that function calls.
+@export("fluid_root")
+pub fn root(flag: u32) -> u32 {
+    if flag == 0x464c_5549 {
+        let one: [Particle; 1] = [Particle { x: 0.0, y: 0.0, vx: 0.0, vy: 0.0 }]
+        fluid_init(mut one, 0.56, 0.30, 0.16, 7)
+        fluid_step(mut one, 0.0, 0.0, 0u32, 7u32, 0.16, 1.0, 0.0, 0.016, 0.75)
+    }
+    0x464c_5549
+}
+
+priv fn blank(n: u64) -> Vec<Particle> {
+    Vec.filled<Particle>(n, Particle { x: 0.0, y: 0.0, vx: 0.0, vy: 0.0 })
+}
+
+priv fn all_finite(drops: [Particle]) -> bool {
+    for p in drops {
+        if p.x != p.x || p.y != p.y || p.vx != p.vx || p.vy != p.vy { return false }
+    }
+    true
+}
+
+priv fn mean_d2(drops: [Particle], cx: f32, cy: f32) -> f32 {
+    let sum: f32 = 0.0
+    let n: u64 = 0
+    for p in drops {
+        let dx: f32 = p.x - cx
+        let dy: f32 = p.y - cy
+        sum += dx * dx + dy * dy
+        n += 1
+    }
+    if n == 0 { return 0.0 }
+    sum / n.to_f32()
+}
+
+test "init disc stays bounded over 120 idle steps" {
+    let v: Vec<Particle> = blank(64)
+    fluid_init(mut v.items.slice_mut(0, v.len()), 0.56, 0.30, 0.16, 7)
+    for _step in 0..120 {
+        fluid_step(mut v.items.slice_mut(0, v.len()), 0.0, 0.0, 0u32, 7u32, 0.16, 1.0, 0.0, 0.016, 0.75)
+    }
+    assert all_finite(v.view_of())
+    assert mean_d2(v.view_of(), 0.56, 0.30) < 0.028
+}
+
+test "splash spreads the disc" {
+    let v: Vec<Particle> = blank(64)
+    fluid_init(mut v.items.slice_mut(0, v.len()), 0.56, 0.30, 0.10, 7)
+    let before: f32 = mean_d2(v.view_of(), 0.56, 0.30)
+    for _step in 0..6 {
+        let st: u32 = if _step == 0 { 2u32 } else { 0u32 }
+        fluid_step(mut v.items.slice_mut(0, v.len()), 0.56, 0.30, st, 7u32, 0.10, 1.0, 0.0, 0.016, 0.75)
+    }
+    let after: f32 = mean_d2(v.view_of(), 0.56, 0.30)
+    assert all_finite(v.view_of())
+    assert after > before * 1.15
+}
+
+test "held hand pulls the centroid" {
+    let v: Vec<Particle> = blank(64)
+    fluid_init(mut v.items.slice_mut(0, v.len()), 0.56, 0.30, 0.10, 7)
+    let before: f32 = 0.0
+    for p in v.view_of() { before += p.x }
+    before = before / v.len().to_f32()
+    for _step in 0..90 {
+        fluid_step(mut v.items.slice_mut(0, v.len()), 0.90, 0.30, 1u32, 7u32, 0.10, 1.0, 0.0, 0.016, 0.75)
+    }
+    let after: f32 = 0.0
+    for p in v.view_of() { after += p.x }
+    after = after / v.len().to_f32()
+    assert all_finite(v.view_of())
+    assert after > before + 0.05
+}
+
+test "drift anchors match init positions" {
+    let v: Vec<Particle> = blank(64)
+    fluid_init(mut v.items.slice_mut(0, v.len()), 0.56, 0.30, 0.16, 7)
+    drift(mut v.items.slice_mut(0, v.len()), 0.0, 0.0, 0u32, 7u32, 0.56, 0.30, 0.16, 1.0, 0.0, 0.016, 0.75)
+    for p in v.view_of() { assert p.vx == 0.0 && p.vy == 0.0 }
+}
+
+test "share pushes compressed pair apart" {
+    let v: Vec<Particle> = blank(2)
+    let s: [Particle] = v.items.slice_mut(0, v.len())
+    s[0] = Particle { x: 0.500, y: 0.300, vx: 0.0, vy: 0.0 }
+    s[1] = Particle { x: 0.503, y: 0.300, vx: 0.0, vy: 0.0 }
+    share_momentum(mut s, 0.01485)
+    assert s[0].vx < 0.0
+    assert s[1].vx > 0.0
+}
+
+test "drift anchors match init at 2048" {
+    let v: Vec<Particle> = blank(2048)
+    fluid_init(mut v.items.slice_mut(0, v.len()), 0.56, 0.30, 0.16, 7)
+    drift(mut v.items.slice_mut(0, v.len()), 0.0, 0.0, 0u32, 7u32, 0.56, 0.30, 0.16, 1.0, 0.0, 0.016, 0.75)
+    for p in v.view_of() { assert p.vx == 0.0 && p.vy == 0.0 }
+}
+
+test "share ignores stretched pair" {
+    let v: Vec<Particle> = blank(2)
+    let s: [Particle] = v.items.slice_mut(0, v.len())
+    s[0] = Particle { x: 0.500, y: 0.300, vx: 0.0, vy: 0.0 }
+    s[1] = Particle { x: 0.512, y: 0.300, vx: 0.0, vy: 0.0 }
+    share_momentum(mut s, 0.01485)
+    assert s[0].vx == 0.0
+    assert s[1].vx == 0.0
+}
+
+test "512 particles stay bounded over 300 idle steps" {
+    let v: Vec<Particle> = blank(512)
+    fluid_init(mut v.items.slice_mut(0, v.len()), 0.56, 0.30, 0.16, 7)
+    for _step in 0..300 {
+        fluid_step(mut v.items.slice_mut(0, v.len()), 0.0, 0.0, 0u32, 7u32, 0.16, 1.0, 0.0, 0.016, 0.75)
+    }
+    assert all_finite(v.view_of())
+    assert mean_d2(v.view_of(), 0.56, 0.30) < 0.03
+    let worst: f32 = 0.0
+    for p in v.view_of() {
+        let dx: f32 = p.x - 0.56
+        let dy: f32 = p.y - 0.30
+        let d2: f32 = dx * dx + dy * dy
+        if d2 > worst { worst = d2 }
+    }
+    assert worst < 0.1225
+}

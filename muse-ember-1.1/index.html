@@ -1,0 +1,327 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Blood fluid — a local WebAssembly simulation</title>
+<style>
+  /* -------------------------------------------------- base */
+  html, body {
+    margin: 0; padding: 0; height: 100%;
+    background: #060606; overflow: hidden;
+    font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
+    color: #b8b8b8;
+  }
+  #gl { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: pointer; }
+  .label {
+    position: fixed; right: 14px; bottom: 12px; z-index: 2; pointer-events: none;
+    font-size: 11px; color: #8f8f8f;
+  }
+  #err {
+    position: fixed; inset: auto 16px 16px 16px; z-index: 9; display: none;
+    background: #2a0505; color: #ffd7d7; border: 1px solid #7a1a1a;
+    padding: 10px 12px; font-size: 13px; line-height: 1.5; white-space: pre-wrap;
+  }
+</style>
+</head>
+<body>
+<canvas id="gl"></canvas>
+<div class="label">Muse ember 1.1 example</div>
+<div id="err"></div>
+
+<script>
+"use strict";
+/* -------------------------------------------------- config */
+const N = 2048;              // particle count, matches the reference
+const COLS = 64, ROWS = 32;  // particle texture layout: 64 x 32 = 2048
+const CENTER_X = 0.56;       // blob home centre, x in [0,1]
+const CENTER_Y = 0.35;       // blob home centre, fraction of sim height
+const BLOB_R = 0.11;         // blob home radius, x units
+const DT = 1 / 60;           // fixed sim step; Blood factors assume it
+const WASM_B64 = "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";
+
+/* -------------------------------------------------- helpers */
+const $err = document.getElementById("err");
+function showErr(msg) {
+  $err.textContent = "Something failed to start:\n" + msg;
+  $err.style.display = "block";
+  console.error(msg);
+}
+window.addEventListener("error", (ev) => showErr(String(ev.message || ev.error || "unknown error")));
+window.addEventListener("unhandledrejection", (ev) => showErr(String(ev.reason || "unknown rejection")));
+
+function compileShader(gl, type, src, label) {
+  const sh = gl.createShader(type);
+  gl.shaderSource(sh, src);
+  gl.compileShader(sh);
+  if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) {
+    throw new Error(label + " shader failed:\n" + gl.getShaderInfoLog(sh));
+  }
+  return sh;
+}
+function makeProgram(gl, vsSrc, fsSrc, label) {
+  const p = gl.createProgram();
+  gl.attachShader(p, compileShader(gl, gl.VERTEX_SHADER, vsSrc, label + " vertex"));
+  gl.attachShader(p, compileShader(gl, gl.FRAGMENT_SHADER, fsSrc, label + " fragment"));
+  gl.linkProgram(p);
+  if (!gl.getProgramParameter(p, gl.LINK_STATUS)) {
+    throw new Error(label + " link failed:\n" + gl.getProgramInfoLog(p));
+  }
+  return p;
+}
+function b64ToBytes(b64) {
+  const bin = atob(b64);
+  const out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out;
+}
+/* -------------------------------------------------- shaders */
+const SPLAT_VS = `#version 300 es
+uniform sampler2D uPos;
+uniform float uHgt;
+uniform float uPointPx;
+void main() {
+  int col = gl_VertexID % 64;
+  int row = gl_VertexID / 64;
+  vec4 p = texelFetch(uPos, ivec2(col, row), 0);
+  vec2 clip = vec2(p.x * 2.0 - 1.0, 1.0 - 2.0 * (p.y / uHgt));
+  gl_Position = vec4(clip, 0.0, 1.0);
+  gl_PointSize = uPointPx;
+}`;
+const SPLAT_FS = `#version 300 es
+precision highp float;
+out vec4 o;
+void main() {
+  vec2 c = gl_PointCoord * 2.0 - 1.0;
+  float d2 = dot(c, c);
+  if (d2 > 1.0) discard;
+  float a = 1.0 - d2;
+  o = vec4(a * a * 0.36, 0.0, 0.0, 1.0);
+}`;
+const SHADE_VS = `#version 300 es
+void main() {
+  vec2 p = vec2(float((gl_VertexID << 1) & 2), float(gl_VertexID & 2));
+  gl_Position = vec4(p * 2.0 - 1.0, 0.0, 1.0);
+}`;
+const SHADE_FS = `#version 300 es
+precision highp float;
+uniform sampler2D uField;
+uniform vec2 uFieldRes;
+uniform vec2 uRes;
+uniform vec2 uCenter;
+uniform float uTime;
+out vec4 o;
+float sampleF(vec2 uv) {
+  vec2 g = uv * uFieldRes - 0.5;
+  vec2 i = floor(g);
+  vec2 fr = g - i;
+  fr = fr * fr * (3.0 - 2.0 * fr);
+  vec2 t = 1.0 / uFieldRes;
+  float s00 = texture(uField, (i + vec2(0.5, 0.5)) * t).r;
+  float s10 = texture(uField, (i + vec2(1.5, 0.5)) * t).r;
+  float s01 = texture(uField, (i + vec2(0.5, 1.5)) * t).r;
+  float s11 = texture(uField, (i + vec2(1.5, 1.5)) * t).r;
+  return mix(mix(s00, s10, fr.x), mix(s01, s11, fr.x), fr.y);
+}
+float hash21(vec2 p) {
+  p = fract(p * vec2(234.34, 435.345));
+  p += dot(p, p + 34.23);
+  return fract(p.x * p.y);
+}
+void main() {
+  vec2 uv = gl_FragCoord.xy / uRes;
+  float f = sampleF(uv);
+  vec2 st = 2.0 / uFieldRes;
+  float gx = sampleF(uv + vec2(st.x, 0.0)) - sampleF(uv - vec2(st.x, 0.0));
+  float gy = sampleF(uv + vec2(0.0, st.y)) - sampleF(uv - vec2(0.0, st.y));
+  vec3 nrm = normalize(vec3(-gx * 1.6, -gy * 1.6, 0.6));
+  vec2 rel = (uv - uCenter) * vec2(uRes.x / uRes.y, 1.0);
+  vec3 dome = normalize(vec3(rel.x * 1.1, rel.y * 1.1, 1.0));
+  nrm = normalize(mix(nrm, dome, 0.85));
+  vec3 lgt = normalize(vec3(-0.35, 0.78, 0.55));
+  vec3 hv = normalize(lgt + vec3(0.0, 0.0, 1.0));
+  float diff = max(dot(nrm, lgt), 0.0);
+  float spec = pow(max(dot(nrm, hv), 0.0), 60.0) * 0.55 * (0.35 + 0.65 * smoothstep(0.4, 1.8, f));
+  float cov = smoothstep(0.22, 0.42, f);
+  vec3 deep = vec3(0.28, 0.010, 0.010);
+  vec3 bright = vec3(0.85, 0.070, 0.055);
+  vec3 base = mix(deep, bright, smoothstep(0.35, 1.35, f));
+  vec3 col = base * (0.30 + 1.20 * diff);
+  float sp1 = hash21(floor(gl_FragCoord.xy / 2.0));
+  float sp2 = hash21(floor(gl_FragCoord.xy / 7.0) + 17.0);
+  col *= (0.72 + 0.28 * sp1) * (0.80 + 0.20 * sp2);
+  col *= 1.0 - 0.15 * (1.0 - nrm.z) * cov;
+  col += spec * vec3(1.0, 0.98, 0.95) * cov;
+  vec3 bg = vec3(0.012);
+  float gr1 = hash21(floor(gl_FragCoord.xy / 38.0));
+  float gr2 = hash21(floor(gl_FragCoord.xy / 13.0) + 5.0);
+  bg += (gr1 * 0.6 + gr2 * 0.4 - 0.5) * 0.018;
+  vec2 cell = floor(gl_FragCoord.xy / 90.0);
+  float h = hash21(cell);
+  vec2 cpos = (cell + vec2(hash21(cell + 3.1), hash21(cell + 7.7))) * 90.0;
+  float sd = length(gl_FragCoord.xy - cpos);
+  float star = smoothstep(2.2, 0.5, sd) * step(0.90, h);
+  bg += star * (0.10 + 0.06 * sin(uTime * 0.7 + h * 40.0));
+  o = vec4(mix(bg, col, cov), 1.0);
+}`;
+
+/* -------------------------------------------------- boot */
+async function boot() {
+  const canvas = document.getElementById("gl");
+  const gl = canvas.getContext("webgl2", {
+    antialias: false, depth: false, stencil: false, alpha: false,
+    powerPreference: "high-performance",
+  });
+  if (!gl) { showErr("WebGL2 is not available in this browser."); return; }
+  if (!gl.getExtension("EXT_color_buffer_float") && !gl.getExtension("EXT_color_buffer_half_float")) {
+    showErr("This browser lacks float render targets (EXT_color_buffer_float). The goo field needs one.");
+    return;
+  }
+  const splatProg = makeProgram(gl, SPLAT_VS, SPLAT_FS, "splat");
+  const shadeProg = makeProgram(gl, SHADE_VS, SHADE_FS, "shade");
+  const uSplat = {
+    pos: gl.getUniformLocation(splatProg, "uPos"),
+    hgt: gl.getUniformLocation(splatProg, "uHgt"),
+    pointPx: gl.getUniformLocation(splatProg, "uPointPx"),
+  };
+  const uShade = {
+    field: gl.getUniformLocation(shadeProg, "uField"),
+    fieldRes: gl.getUniformLocation(shadeProg, "uFieldRes"),
+    res: gl.getUniformLocation(shadeProg, "uRes"),
+    center: gl.getUniformLocation(shadeProg, "uCenter"),
+    time: gl.getUniformLocation(shadeProg, "uTime"),
+  };
+  // particle texture: one texel per particle, RGBA32F, nearest sampling
+  const posTex = gl.createTexture();
+  gl.bindTexture(gl.TEXTURE_2D, posTex);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, COLS, ROWS, 0, gl.RGBA, gl.FLOAT, null);
+  const copyArr = new Float32Array(N * 4);
+  // field texture + framebuffer, rebuilt on resize
+  let fieldTex = null, fieldFbo = null, fieldW = 2, fieldH = 2;
+  function buildField(w, h) {
+    fieldW = w; fieldH = h;
+    if (fieldTex) gl.deleteTexture(fieldTex);
+    if (fieldFbo) gl.deleteFramebuffer(fieldFbo);
+    fieldTex = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, fieldTex);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, w, h, 0, gl.RGBA, gl.FLOAT, null);
+    fieldFbo = gl.createFramebuffer();
+    gl.bindFramebuffer(gl.FRAMEBUFFER, fieldFbo);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, fieldTex, 0);
+    const status = gl.checkFramebufferStatus(gl.FRAMEBUFFER);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    if (status !== gl.FRAMEBUFFER_COMPLETE) throw new Error("field framebuffer incomplete: " + status);
+  }
+  // WebAssembly module: zero host imports by design
+  const bytes = b64ToBytes(WASM_B64);
+  const { instance } = await WebAssembly.instantiate(bytes, {});
+  const ex = instance.exports;
+  if (ex.__wasm_call_ctors) ex.__wasm_call_ctors();
+  const ptr = ex.blood_alloc(N * 16, 16) >>> 0;
+  if (!ptr) throw new Error("blood_alloc returned null");
+
+  /* -------------------------------------------------- state */
+  const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  let hgt = window.innerHeight / Math.max(1, window.innerWidth);
+  ex.fluid_init(ptr, N, CENTER_X, CENTER_Y * hgt, BLOB_R * Math.min(2.2, Math.max(1, hgt / 0.562)), 7n);
+  let held = false;
+  let splashPending = false;
+  let handFx = CENTER_X, handFy = 0.5; // fractions of width and height
+  let handTx = CENTER_X, handTy = 0.5; // pointer targets, smoothed in frame()
+  let frameNo = 0;
+  let lastT = performance.now();
+
+  function resize() {
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const cw = Math.max(2, Math.round(window.innerWidth * dpr));
+    const ch = Math.max(2, Math.round(window.innerHeight * dpr));
+    if (canvas.width !== cw || canvas.height !== ch) { canvas.width = cw; canvas.height = ch; }
+    hgt = window.innerHeight / Math.max(1, window.innerWidth);
+    const fw = Math.max(160, Math.min(1024, Math.round(cw * 0.66)));
+    const fh = Math.max(120, Math.round(fw * (window.innerHeight / Math.max(1, window.innerWidth))));
+    buildField(fw, fh);
+  }
+  window.addEventListener("resize", resize);
+  resize();
+
+  /* -------------------------------------------------- input */
+  function setHand(ev) {
+    handTx = ev.clientX / Math.max(1, window.innerWidth);
+    handTy = ev.clientY / Math.max(1, window.innerHeight);
+  }
+  canvas.addEventListener("pointerdown", (ev) => { setHand(ev); held = true; splashPending = true; canvas.setPointerCapture(ev.pointerId); });
+  canvas.addEventListener("pointermove", setHand);
+  function release() { held = false; }
+  canvas.addEventListener("pointerup", release);
+  canvas.addEventListener("pointercancel", release);
+  canvas.addEventListener("pointerleave", release);
+
+  /* -------------------------------------------------- main loop */
+  function frame(now) {
+    requestAnimationFrame(frame);
+    const dtReal = Math.min((now - lastT) / 1000, 1 / 30);
+    lastT = now;
+    frameNo++;
+    if (!(reduced && frameNo % 2 === 1)) {
+      let steps = Math.max(1, Math.min(3, Math.round(dtReal / DT)));
+      handFx += (handTx - handFx) * 0.18;
+      handFy += (handTy - handFy) * 0.18;
+      const hx = handFx;
+      const hy = handFy * hgt;
+      const phase = (now / 1000) * 0.55;
+      const rotC = Math.cos(phase), rotS = Math.sin(phase);
+      const radNow = BLOB_R * Math.min(2.2, Math.max(1, hgt / 0.562)) * (1 + 0.025 * Math.sin(now / 1000 * 0.8));
+      for (let s = 0; s < steps; s++) {
+        const st = splashPending ? 2 : (held ? 1 : 0);
+        ex.fluid_step(ptr, N, hx, hy, st, 7, radNow, rotC, rotS, DT, hgt);
+        splashPending = false;
+      }
+    }
+    // copy particle state out of wasm memory into the GPU texture
+    const view = new Float32Array(ex.memory.buffer, ptr, N * 4);
+    copyArr.set(view);
+    gl.bindTexture(gl.TEXTURE_2D, posTex);
+    gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, COLS, ROWS, gl.RGBA, gl.FLOAT, copyArr);
+    // pass 1: splat particles into the goo field
+    gl.bindFramebuffer(gl.FRAMEBUFFER, fieldFbo);
+    gl.viewport(0, 0, fieldW, fieldH);
+    gl.clearColor(0, 0, 0, 0);
+    gl.clear(gl.COLOR_BUFFER_BIT);
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.ONE, gl.ONE);
+    gl.useProgram(splatProg);
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, posTex);
+    gl.uniform1i(uSplat.pos, 0);
+    gl.uniform1f(uSplat.hgt, hgt);
+    gl.uniform1f(uSplat.pointPx, 0.05 * fieldW);
+    gl.drawArrays(gl.POINTS, 0, N);
+    // pass 2: shade the field to the screen
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.viewport(0, 0, canvas.width, canvas.height);
+    gl.disable(gl.BLEND);
+    gl.useProgram(shadeProg);
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, fieldTex);
+    gl.uniform1i(uShade.field, 0);
+    gl.uniform2f(uShade.fieldRes, fieldW, fieldH);
+    gl.uniform2f(uShade.res, canvas.width, canvas.height);
+    gl.uniform2f(uShade.center, CENTER_X, 1.0 - CENTER_Y);
+    gl.uniform1f(uShade.time, now / 1000);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+  }
+  requestAnimationFrame(frame);
+}
+
+boot().catch((e) => showErr(e && e.message ? e.message : String(e)));
+</script>
+</body>
+</html>
