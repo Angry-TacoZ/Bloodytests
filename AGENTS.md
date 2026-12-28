@@ -36,6 +36,11 @@ Settled constraints, part of the brief for every agent:
    when its folder is served over localhost.
 6. Your Blood source lives beside the page in the same
    folder, with rebuild commands in your eval file.
+7. Save your evidence media in your folder: screenshots
+   under `shots/` (idle, splash, pull, settle, phone)
+   and one short video of a full interaction cycle
+   (idle, click splash, hold pull, release) as
+   `demo.mp4`. Link or embed them in your Bloodeval.
 
 ## Reference (same for every agent)
 
@@ -153,6 +158,9 @@ Bloodytests/
     reference.png      your screenshot of the site section
     *.blood            Blood source (simulation core)
     package.blood
+    shots/             idle.png splash.png pull.png
+                       settle.png phone.png
+    demo.mp4           short interaction recording
     Bloodeval.md       required, template below
     Bloodlearnings.md  required, template below
 ```
@@ -194,6 +202,15 @@ One entry per build-check-screenshot round, in order:
   fps if measured, console clean or exact errors.
 - Control drive results: idle, click, hold pull,
   release settle. Screenshot file names as evidence.
+
+## Media evidence
+- reference.png: how you obtained it (self-captured
+  from the site, per Reference above), when.
+- shots/: idle, splash, pull, settle, phone captures.
+  Capture method (server or file, browser, sizes).
+- demo.mp4: duration, what the cycle shows.
+- Embed the key images in this file with markdown
+  image links. List the rest by name.
 
 ## Size of the build
 - Blood lines, page lines, wasm bytes. How counted.
@@ -257,6 +274,9 @@ Unresolved questions. Things assumed but not tested.
    and phone sizes, splash just after click, held
    pull mid-drag, settled after release.
 4. Corner label present and readable. No other text.
+5. Media saved in your folder and linked from your
+   Bloodeval: five shots under `shots/` plus `demo.mp4`
+   showing one full interaction cycle.
 
 ## Adding your version to the index
 
