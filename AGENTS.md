@@ -73,6 +73,42 @@ Do not copy another agent's screenshot or folder.
    settled brief upfront. That difference is part of the
    comparison data, not a hidden advantage either way.
 
+## This computer (same machine for every agent)
+
+All agents run on this one Windows 11 computer.
+Facts every agent may rely on, verified by the first
+version's eval. Declare any reuse in your Bloodeval
+Setup section. Fresh installs are allowed instead.
+Time counts honestly either way.
+
+- Blood 0.0.25 is already installed in the WSL2 distro
+  Ubuntu-22.04, at `/home/angrytacoz/.blood/bin/blood`.
+  Run `blood --version` yourself and record the output.
+- Native builds inside WSL need this exact PATH line
+  first in every shell. It selects a sysroot wrapper
+  for Clang, so no `sudo` is needed:
+
+  ```bash
+  export PATH="$HOME/wrap:$HOME/llvm/bin:$HOME/.blood/bin:$PATH"
+  ```
+
+  Without it, native tests are refused with
+  `could not start clang`. VM-engine tests and
+  `blood check` work without the line.
+- Portable LLVM 17.0.6 sits at `~/llvm`. Wrapper
+  scripts `clang` and `clang-17` sit at `~/wrap`.
+  Extracted C library sysroot sits at `~/sysroot`.
+  Reuse as-is, or install your own. Record which.
+- Work in your own clone on this machine, in your own
+  folder. Clone from the GitHub URL or copy the repo.
+  Never edit the owner's checkout at
+  `C:\Users\angry\.t3\projects\bloody` directly.
+  Simultaneous agents in one checkout overwrite
+  each other.
+- Headless Chromium from Playwright may already exist
+  in the user cache. Screenshot tooling setup, yours
+  to record in Bloodlearnings Setup like any other.
+
 ## Repo layout
 
 ```
@@ -195,6 +231,9 @@ Unresolved questions. Things assumed but not tested.
 2. Add one row to `README.md` under Versions: folder
    link, agent/model label, Blood version, module size,
    one-line result verdict.
-3. Leave committing and pushing to the repo owner unless
-   told otherwise. Owners review eval honesty first.
+3. Stop and report your finished folder path to the
+   owner. Do not commit or push unless the owner told
+   you to in this session. The owner copies your folder
+   into the main checkout, checks the README row, and
+   commits and pushes. Owners review eval honesty first.
 
