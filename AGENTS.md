@@ -130,7 +130,25 @@ For each new agent, in order:
    clone. Keep `AGENTS.md`, `README.md`, and `assets`.
    The agent starts with zero implementations on screen.
 2. Point the agent at the stripped clone only. It works
-   there and nowhere else in the repo.
+   there and nowhere else in the repo. Send exactly this
+   prompt. Change only the two placeholders. Add nothing,
+   in particular no hints about setup, design, expected
+   times, or other agents' results:
+
+   ```text
+   Read AGENTS.md at the root of your working copy and
+   follow it exactly, from the brief to the verification
+   gates.
+
+   Your working copy is: <absolute path to stripped clone>
+   Your version folder name is: <agent-model>
+
+   Rules in AGENTS.md govern everything else, including
+   what you may read, what you must record, and when to
+   stop. Do not commit or push. When finished, report:
+   folder path, blood --version output, and whether all
+   five verification gates pass.
+   ```
 3. After the agent reports done, audit before merging:
    search the agent's session log for other version
    folder names and paths, timestamps before its eval
