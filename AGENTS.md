@@ -85,6 +85,30 @@ Do not copy another agent's screenshot or folder.
    settled brief upfront. That difference is part of the
    comparison data, not a hidden advantage either way.
 
+## Agent self-setup (first actions, before anything else)
+
+You own your setup. The owner does no per-agent prep.
+
+1. Clone the source repository to your standard work
+   path on this computer:
+   `C:\Users\angry\bloody-work\<your-folder>-work`.
+   If your harness requires an opened workspace elsewhere,
+   clone inside that workspace instead and record the
+   actual path. The path is not graded. The record is.
+2. Delete every version folder in your clone. Keep
+   `AGENTS.md`, `README.md`, `assets`, and `.git`.
+   Do not read anything else in the clone before this.
+3. Verify tools: `blood --version` in WSL (PATH line in
+   This computer below), and one screenshot-capable
+   browser available.
+4. If writes or WSL are denied: stop. Report BLOCKED
+   with the exact error, target path, and 0/5 gates.
+   Do not work around the denial by reading the owner's
+   main checkout or any other version folder. If the
+   environment is later fixed, record the incident in
+   your Bloodeval Setup and restart your timing then.
+5. Only now read this file fully and start the brief.
+
 ## This computer (same machine for every agent)
 
 All agents run on this one Windows 11 computer.
@@ -125,34 +149,28 @@ Time counts honestly either way.
 
 For each new agent, in order:
 
-1. Prepare a stripped clone. Clone this repo to a fresh
-   work folder. Delete every version folder from that
-   clone. Keep `AGENTS.md`, `README.md`, and `assets`.
-   The agent starts with zero implementations on screen.
-2. Point the agent at the stripped clone only. It works
-   there and nowhere else in the repo. Send exactly this
-   prompt. Change only the two placeholders. Add nothing,
-   in particular no hints about setup, design, expected
-   times, or other agents' results:
+1. Send the starter prompt below. Change only the folder
+   name placeholder. Add nothing, in particular no hints
+   about setup, design, expected times, or other agents'
+   results. The agent clones and strips its own copy.
+2. Wait for its report. If it asks questions instead of
+   proceeding, reply only: "Follow AGENTS.md exactly.
+   Make your own design choices and record them."
 
    ```text
-   Source repository: https://github.com/Angry-TacoZ/Bloodytests
-   Your working copy is: <absolute path to stripped clone>
+   Repository: https://github.com/Angry-TacoZ/Bloodytests
    Your version folder name is: <agent-model>
 
-   If your working copy does not exist yet: clone the
-   source repository to that path, delete every version
-   folder in it (keep AGENTS.md, README.md, assets), and
-   only then read anything. If it already exists, owner
-   prepared it stripped. Either way, read AGENTS.md at
-   the root of your working copy and follow it exactly,
-   from the brief to the verification gates.
+   Set yourself up by following the Agent self-setup
+   section in AGENTS.md at the repo root, then follow
+   AGENTS.md exactly, from the brief to the verification
+   gates.
 
    Rules in AGENTS.md govern everything else, including
    what you may read, what you must record, and when to
    stop. Do not commit or push. When finished, report:
-   folder path, blood --version output, and whether all
-   five verification gates pass.
+   working-copy path, folder path, blood --version
+   output, gate results, and any BLOCKED errors.
    ```
 3. After the agent reports done, audit before merging:
    search the agent's session log for other version
@@ -162,13 +180,9 @@ For each new agent, in order:
 4. Only then copy the finished folder into the main
    checkout, verify the README row, commit, and push.
 
-Stripped-clone preparation, example for the current
-first version folder (repeat per folder that exists):
-
-```powershell
-git clone https://github.com/Angry-TacoZ/Bloodytests.git <work-folder>
-Remove-Item -Recurse <work-folder>\muse-ember-1.1
-```
+Earlier owner-prepared stripped clones are retired.
+Agent self-setup above replaces them. Pre-made clones
+on disk may be ignored or deleted. They confer nothing.
 
 ## Repo layout
 
