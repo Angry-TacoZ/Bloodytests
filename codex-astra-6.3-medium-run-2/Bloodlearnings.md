@@ -1,6 +1,6 @@
 # Blood learnings
 
-Codex GPT-6 · blood 0.0.25 (store vintage #e480e909) · Windows 11, Ubuntu-22.04 under WSL2.
+Codex GPT-6.3 Astra Medium — Run 2 · blood 0.0.25 (store vintage #e480e909) · Windows 11, Ubuntu-22.04 under WSL2.
 
 ## Setup that works
 
@@ -11,6 +11,8 @@ export PATH="$HOME/wrap:$HOME/llvm/bin:$HOME/.blood/bin:$PATH"
 blood --version
 which clang wasm-ld blood
 ```
+
+The commands below preserve the original working-copy name. The version folder is now `codex-astra-6.3-medium-run-2`.
 
 The initial combined setup and then the standalone recursive removal were rejected with `rejected: blocked by policy`. The owner authorized this fresh checkout instead, from C:\Users\angry\bloody-work in PowerShell.
 

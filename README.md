@@ -44,9 +44,9 @@ of machine setup declared.
 
 ## Versions
 
-- [codex-gpt-6](codex-gpt-6/) — Codex GPT-6 example. Blood 0.0.25, WebAssembly module 11,251 bytes.
-  **5/5 gates on an assisted retry.** Two setup stops at 0/5 preceded the owner-suggested sparse checkout.
-  [Evaluation and both follow-up prompts](codex-gpt-6/Bloodeval.md) · [Learnings](codex-gpt-6/Bloodlearnings.md) · [Demo](codex-gpt-6/demo.mp4)
+- [Codex GPT-6.3 Astra Medium — Run 2](codex-astra-6.3-medium-run-2/) — Blood 0.0.25, WebAssembly module 11,251 bytes.
+  **5/5 gates on an assisted retry.** Within Run 2, setup stopped twice before the owner suggested sparse checkout.
+  [Evaluation and both follow-up prompts](codex-astra-6.3-medium-run-2/Bloodeval.md) · [Learnings](codex-astra-6.3-medium-run-2/Bloodlearnings.md) · [Demo](codex-astra-6.3-medium-run-2/demo.mp4)
 
 - [muse-ember-1.1](muse-ember-1.1/) — Muse ember 1.1 example.
   Open `muse-ember-1.1/index.html` in a browser. No server
@@ -57,7 +57,7 @@ of machine setup declared.
   [Bloodlearnings.md](muse-ember-1.1/Bloodlearnings.md).
   Blood 0.0.25, WebAssembly module 7,490 bytes.
 
-- [Codex Astra 6.3 Medium](codex-astra-6.3-medium/Bloodeval.md) — **Failed during setup, 0/5 gates passed.**
+- [Codex GPT-6.3 Astra Medium — Run 1](codex-astra-6.3-medium/Bloodeval.md) — **Setup failed before coding began. 0/5 gates passed.**
   Blood version unverified during the attempt (0.0.25 in later diagnostics).
   No WebAssembly module was produced.
 

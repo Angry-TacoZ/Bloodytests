@@ -1,8 +1,12 @@
 # Blood build evaluation — fluid simulation
 
-**Complete · 14:06:25 · 2026-12-28, UTC−05:00.** Codex GPT-6. Recreate the [Blood WebAssembly fluid demo](https://blood-lang.org/) in Blood, using [reference.png](reference.png). Compiler output was `blood 0.0.25 (store vintage #e480e909)`.
+**Complete · 14:06:25 · 2026-12-28, UTC−05:00.** Codex GPT-6.3 Astra Medium — Run 2. Recreate the [Blood WebAssembly fluid demo](https://blood-lang.org/) in Blood, using [reference.png](reference.png). Compiler output was `blood 0.0.25 (store vintage #e480e909)`.
 
-**Setup.** Windows 11, PowerShell and WSL2 Ubuntu-22.04. Reused installed Blood, LLVM 17 tool directory, clang wrapper and extracted sysroot per AGENTS.md. Headless Chrome 159.0.8154.113 with Node Playwright 1.66.1. Initial combined setup and isolated deletion in the first clone both returned `rejected: blocked by policy`. Stopped at 0/5 each time. Owner authorized a fresh sparse checkout as step 2. Timing restarted at that retry. No denial in this working copy. Only /AGENTS.md, /README.md and /assets/ selected from commit 067da6f52a5cacc6dd2bc90ee97392fd375d2a5a. Working copy `C:\Users\angry\bloody-work\codex-gpt-6-work-sparse`, version `codex-gpt-6`. [Setup commands and diagnostics](Bloodlearnings.md#setup-that-works).
+**Run history.** [Run 1](../codex-astra-6.3-medium/Bloodeval.md) stopped during setup before coding began (0/5). Run 2 used the same model and reasoning effort, confirmed in the session metadata as `gpt-6.3-astra` and `medium`. The two follow-up prompts below belong to Run 2.
+
+**Attribution correction.** The folder is now `codex-astra-6.3-medium-run-2`. The page title and corner label now read “Codex GPT-6.3 Astra Medium Run 2 example”. The original screenshots and video retain the shorter label shown during the timed run. The Blood source and embedded WebAssembly are unchanged.
+
+**Setup.** Windows 11, PowerShell and WSL2 Ubuntu-22.04. Reused installed Blood, LLVM 17 tool directory, clang wrapper and extracted sysroot per AGENTS.md. Headless Chrome 159.0.8154.113 with Node Playwright 1.66.1. Initial combined setup and isolated deletion in the first clone both returned `rejected: blocked by policy`. Stopped at 0/5 each time. Owner authorized a fresh sparse checkout as step 2. Timing restarted at that retry. No denial in this working copy. Only /AGENTS.md, /README.md and /assets/ selected from commit 067da6f52a5cacc6dd2bc90ee97392fd375d2a5a. Working copy `C:\Users\angry\bloody-work\codex-gpt-6-work-sparse`, original folder `codex-gpt-6`. [Setup commands and diagnostics](Bloodlearnings.md#setup-that-works).
 
 **Setup assistance.** The original prompt and the first retry each ended at 0/5 gates. The combined command was rejected before execution. On the first retry the clone succeeded, then the separate deletion command was rejected. Neither rejection proved that WSL or writes in general were denied. I stopped prematurely on the first attempt. The owner supplied the sparse-checkout solution and explicitly accepted it for step 2. The 5/5 result applies only to the assisted retry. Time across all attempts was not measured.
 
@@ -61,7 +65,7 @@ if html != page.read_text():
 PY
 ```
 
-WebAssembly loaded from disk (yes) and loopback HTTP. Chrome checker at 1080×600 on each and 390×844 phone emulation over HTTP reported zero console warnings, errors or page exceptions, WebGL error code 0. Only visible text was “Codex GPT-6 example” at bottom right, readable in both sizes. FPS not measured.
+WebAssembly loaded from disk (yes) and loopback HTTP. Chrome checker at 1080×600 on each and 390×844 phone emulation over HTTP reported zero console warnings, errors or page exceptions, WebGL error code 0. At capture time the only visible text was “Codex GPT-6 example” at bottom right, readable in both sizes. FPS not measured.
 
 Playwright clicked (532,298), then held at (474,326) and dragged toward (834,191) over 45 moves. The mass opened around the click, contracted toward the upper right at move 40, then returned to a broad centered form with satellites 2.6 seconds after release. Phone tap at (195,422) also opened the center. I viewed all five required shots and the extra tap.
 
