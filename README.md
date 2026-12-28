@@ -20,12 +20,8 @@ learnings. Compare folder by folder.
 
 ## Add a new version
 
-1. Create a folder named after the agent or model.
-2. Put the simulation in that folder. Label it with the
-   agent and model name.
-3. Add that folder's own `Bloodeval.md`: time breakdown,
-   iteration log, final result. Use the same fields each
-   time so comparisons stay honest.
-4. Add a row to the Versions list above. Note the exact
-   `blood --version`. Blood is pre-alpha with no backward
-   compatibility, so versions must stay pinned per folder.
+Read [AGENTS.md](AGENTS.md) first. It holds the identical
+brief every agent receives, the fairness rules, the
+required `Bloodeval.md` and `Bloodlearnings.md` templates,
+and the verification gates. Follow it exactly, then add
+one row to the Versions list above.
