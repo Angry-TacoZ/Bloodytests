@@ -49,10 +49,17 @@ Do not copy another agent's screenshot or folder.
 
 ## Fairness rules
 
-1. Do not open any other version folder in this repo until
-   your own `Bloodeval.md` is complete. If you saw another
-   folder by accident, write that in your eval. Honesty
-   beats isolation claims.
+1. Do not open, list, search, or copy any other version
+   folder until your own `Bloodeval.md` is marked complete.
+   Forbidden sources include every checkout and clone on
+   this machine, every GitHub branch, and leftover
+   screenshots or scripts in shared temp folders.
+   Same-user machines cannot lock you out technically.
+   The barrier is this rule plus the owner audit below.
+   If you saw another folder by accident, record in your
+   eval Caveats: what you saw, when, and how. Undeclared
+   exposure found later marks the eval invalid in the
+   README index. Declared exposure stays in the data.
 2. Record exact `blood --version`. Blood is pre-alpha with
    no backward compatibility. Version drift is data, not
    cheating, but it must be visible.
@@ -101,13 +108,39 @@ Time counts honestly either way.
   Reuse as-is, or install your own. Record which.
 - Work in your own clone on this machine, in your own
   folder. Clone from the GitHub URL or copy the repo.
-  Never edit the owner's checkout at
-  `C:\Users\angry\.t3\projects\bloody` directly.
+  Never edit the owner's main checkout directly.
   Simultaneous agents in one checkout overwrite
-  each other.
+  each other. The owner's checkout also holds finished
+  versions. Fairness rule 1 forbids opening them.
 - Headless Chromium from Playwright may already exist
   in the user cache. Screenshot tooling setup, yours
   to record in Bloodlearnings Setup like any other.
+
+## Owner run procedure (same computer)
+
+For each new agent, in order:
+
+1. Prepare a stripped clone. Clone this repo to a fresh
+   work folder. Delete every version folder from that
+   clone. Keep `AGENTS.md`, `README.md`, and `assets`.
+   The agent starts with zero implementations on screen.
+2. Point the agent at the stripped clone only. It works
+   there and nowhere else in the repo.
+3. After the agent reports done, audit before merging:
+   search the agent's session log for other version
+   folder names and paths, timestamps before its eval
+   completion time. Matches mean declared or undeclared
+   exposure. Handle per fairness rule 1.
+4. Only then copy the finished folder into the main
+   checkout, verify the README row, commit, and push.
+
+Stripped-clone preparation, example for the current
+first version folder (repeat per folder that exists):
+
+```powershell
+git clone https://github.com/Angry-TacoZ/Bloodytests.git <work-folder>
+Remove-Item -Recurse <work-folder>\muse-ember-1.1
+```
 
 ## Repo layout
 
