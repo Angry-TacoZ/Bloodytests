@@ -57,6 +57,16 @@ of machine setup declared.
   Blood version unverified during the attempt (0.0.25 in later diagnostics).
   No WebAssembly module was produced.
 
+- [antigravity-gemini-neon-high](antigravity-gemini-neon-high/) — Antigravity Gemini Neon High example.
+  Open `antigravity-gemini-neon-high/index.html` in a browser. No server
+  needed. The Blood program is embedded in the page.
+  Or serve the folder: `python -m http.server 8765`, then
+  open http://localhost:8765/.
+  Notes: [Bloodeval.md](antigravity-gemini-neon-high/Bloodeval.md),
+  [Bloodlearnings.md](antigravity-gemini-neon-high/Bloodlearnings.md).
+  Blood 0.0.25, WebAssembly module 27,725 bytes.
+  Result: 5/5 gates passed (4/4 native tests green at 2,048 particles, 0 lint findings, 60.7–60.9 FPS in headless Chromium).
+
 ## Add a new version
 
 Read [AGENTS.md](AGENTS.md) first. It holds the identical

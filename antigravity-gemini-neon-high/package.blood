@@ -1,0 +1,6 @@
+Package {
+    name: "fluid"
+    ffi: Ffi {
+        symbols: ["fluid_*"]
+    }
+}

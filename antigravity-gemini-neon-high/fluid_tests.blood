@@ -1,0 +1,120 @@
+namespace fluid
+
+priv fn make_drops() -> Vec<Particle> {
+    Vec.filled<Particle>(PARTICLE_COUNT, Particle { x: 0.0f32, y: 0.0f32, vx: 0.0f32, vy: 0.0f32 })
+}
+
+priv fn make_scratch() -> Vec<u32> {
+    Vec.filled<u32>(SCRATCH_LEN, EMPTY_CELL)
+}
+
+priv fn mean_pos(drops: [Particle]) -> (f32, f32) {
+    let sx = 0.0f32
+    let sy = 0.0f32
+    let n = drops.len().to_f32()
+    for p in drops {
+        sx = sx + p.x
+        sy = sy + p.y
+    }
+    (sx / n, sy / n)
+}
+
+priv fn mean_speed(drops: [Particle]) -> f32 {
+    let s = 0.0f32
+    let n = drops.len().to_f32()
+    for p in drops {
+        s = s + std.f32.sqrt(p.vx * p.vx + p.vy * p.vy)
+    }
+    s / n
+}
+
+priv fn mean_radius(drops: [Particle]) -> f32 {
+    let r = 0.0f32
+    let n = drops.len().to_f32()
+    for p in drops {
+        r = r + std.f32.sqrt(p.x * p.x + p.y * p.y)
+    }
+    r / n
+}
+
+priv fn all_finite_bounded(drops: [Particle]) -> bool {
+    for p in drops {
+        if !std.f32.is_finite(p.x) || !std.f32.is_finite(p.y) || !std.f32.is_finite(p.vx) || !std.f32.is_finite(p.vy) {
+            return false
+        }
+        if std.f32.abs(p.x) > 2.0f32 || std.f32.abs(p.y) > 1.5f32 {
+            return false
+        }
+    }
+    true
+}
+
+test "init populates 2048 finite particles" {
+    let drops = make_drops()
+    assert drops.len() == 2048u64
+    init_fluid_state(mut drops, 42u32)
+    assert all_finite_bounded(drops)
+    let (mx, my) = mean_pos(drops)
+    assert std.f32.abs(mx) < 0.15f32
+    assert std.f32.abs(my) < 0.15f32
+    let mr = mean_radius(drops)
+    assert mr > 0.25f32 && mr < 0.75f32
+}
+
+test "idle steps stay bounded and calm at 2048 particles" {
+    let drops = make_drops()
+    let scratch = make_scratch()
+    init_fluid_state(mut drops, 77u32)
+    let hand = Hand { x: 0.0f32, y: 0.0f32, vx: 0.0f32, vy: 0.0f32, down: 0u32, aspect: 1.6f32 }
+    for step in 0..30u64 {
+        let t = step.to_f32() * 0.016f32
+        move_fluid(mut drops, mut scratch, hand, t, 0.016f32)
+    }
+    assert all_finite_bounded(drops)
+    let spd = mean_speed(drops)
+    assert spd > 0.01f32 && spd < 1.2f32
+}
+
+test "splash increases speed and radial spread" {
+    let drops = make_drops()
+    let scratch = make_scratch()
+    init_fluid_state(mut drops, 101u32)
+    let r0 = mean_radius(drops)
+    let s0 = mean_speed(drops)
+    splash_fluid(mut drops, 0.0f32, 0.0f32, 2.2f32, 202u32)
+    let s1 = mean_speed(drops)
+    assert s1 > s0 + 0.5f32
+    let hand = Hand { x: 0.0f32, y: 0.0f32, vx: 0.0f32, vy: 0.0f32, down: 0u32, aspect: 1.6f32 }
+    for step in 0..12u64 {
+        let t = step.to_f32() * 0.016f32
+        move_fluid(mut drops, mut scratch, hand, t, 0.016f32)
+    }
+    assert all_finite_bounded(drops)
+    let r1 = mean_radius(drops)
+    assert r1 > r0 + 0.05f32
+}
+
+test "hold pull shifts mass toward pointer and release settles back" {
+    let drops = make_drops()
+    let scratch = make_scratch()
+    init_fluid_state(mut drops, 303u32)
+    let pull_hand = Hand { x: 0.65f32, y: 0.25f32, vx: 0.0f32, vy: 0.0f32, down: 1u32, aspect: 1.6f32 }
+    for step in 0..45u64 {
+        let t = step.to_f32() * 0.016f32
+        move_fluid(mut drops, mut scratch, pull_hand, t, 0.016f32)
+    }
+    assert all_finite_bounded(drops)
+    let (px, py) = mean_pos(drops)
+    assert px > 0.22f32
+    assert py > 0.06f32
+
+    let idle_hand = Hand { x: 0.65f32, y: 0.25f32, vx: 0.0f32, vy: 0.0f32, down: 0u32, aspect: 1.6f32 }
+    for step in 0..110u64 {
+        let t = (45u64 + step).to_f32() * 0.016f32
+        move_fluid(mut drops, mut scratch, idle_hand, t, 0.016f32)
+    }
+    assert all_finite_bounded(drops)
+    let (sx, sy) = mean_pos(drops)
+    assert std.f32.abs(sx) < std.f32.abs(px) * 0.45f32
+    assert std.f32.abs(sy) < std.f32.abs(py) * 0.65f32
+}

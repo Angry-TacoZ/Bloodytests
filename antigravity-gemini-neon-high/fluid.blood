@@ -1,0 +1,533 @@
+namespace fluid
+
+pub const PARTICLE_COUNT: u64 = 2048
+pub const SPRAY: u64 = 120
+pub const GRID_W: u64 = 40
+pub const GRID_H: u64 = 40
+pub const GRID_CELLS: u64 = 1600
+pub const SCRATCH_LEN: u64 = 3648
+pub const EMPTY_CELL: u32 = 4294967295u32
+
+@repr(C)
+@derive(Copy)
+pub struct Particle {
+    x: f32
+    y: f32
+    vx: f32
+    vy: f32
+}
+
+@derive(Copy)
+pub struct Hand {
+    x: f32
+    y: f32
+    vx: f32
+    vy: f32
+    down: u32
+    aspect: f32
+}
+
+@overflow(wrap)
+priv fn rng_next(mut state: u32) -> u32 {
+    let x = state
+    x = x ^ (x << 13u32)
+    x = x ^ (x >> 17u32)
+    x = x ^ (x << 5u32)
+    if x == 0u32 {
+        x = 2463534242u32
+    }
+    state = x
+    x
+}
+
+priv fn rng_unit(mut state: u32) -> f32 {
+    let r = rng_next(mut state)
+    (r & 16777215u32).to_f32() / 16777216.0f32
+}
+
+priv fn reach(count: u64) -> f32 {
+    let scale = std.f32.sqrt(2048.0f32 / std.f32.max(count.to_f32(), 1.0f32))
+    0.056f32 * scale
+}
+
+priv fn clamp_cell(v: i32, limit: i32) -> i32 {
+    if v < 0i32 {
+        return 0i32
+    }
+    if v >= limit {
+        return limit - 1i32
+    }
+    v
+}
+
+priv fn world_to_cell_x(x: f32, inv_cell: f32) -> i32 {
+    let cx = ((x + 1.8f32) * inv_cell).to_i32()
+    clamp_cell(cx, GRID_W.to_i32())
+}
+
+priv fn world_to_cell_y(y: f32, inv_cell: f32) -> i32 {
+    let cy = ((y + 1.2f32) * inv_cell).to_i32()
+    clamp_cell(cy, GRID_H.to_i32())
+}
+
+priv fn build_grid(drops: [Particle], mut scratch: [u32], cell_size: f32) {
+    let count = drops.len()
+    let needed = GRID_CELLS + count
+    if scratch.len() < needed {
+        return
+    }
+    for c in 0..GRID_CELLS {
+        scratch[c] = EMPTY_CELL
+    }
+    let inv_cell = 1.0f32 / std.f32.max(cell_size, 0.01f32)
+    for i in 0..count {
+        let p = drops[i]
+        let cx = world_to_cell_x(p.x, inv_cell).to_u64()
+        let cy = world_to_cell_y(p.y, inv_cell).to_u64()
+        let cell = cy * GRID_W + cx
+        scratch[GRID_CELLS + i] = scratch[cell]
+        scratch[cell] = i.to_u32()
+    }
+}
+
+priv fn share_momentum(
+    mut drops: [Particle],
+    mut scratch: [u32],
+    radius: f32,
+    pressure_k: f32,
+    cohesion_k: f32,
+    visc_k: f32,
+    dt: f32,
+) {
+    let count = drops.len()
+    if count == 0u64 || scratch.len() < GRID_CELLS + count {
+        return
+    }
+    let cell_size = radius
+    build_grid(drops, mut scratch, cell_size)
+    let inv_cell = 1.0f32 / std.f32.max(cell_size, 0.01f32)
+    let r2 = radius * radius
+    let inv_r = 1.0f32 / std.f32.max(radius, 0.001f32)
+    let max_cx = GRID_W.to_i32() - 1i32
+    let max_cy = GRID_H.to_i32() - 1i32
+
+    for i in 0..count {
+        let pi = drops[i]
+        let cx0 = world_to_cell_x(pi.x, inv_cell)
+        let cy0 = world_to_cell_y(pi.y, inv_cell)
+
+        let fx = 0.0f32
+        let fy = 0.0f32
+        let vdx = 0.0f32
+        let vdy = 0.0f32
+        let wsum = 0.0f32
+        let neighbors = 0.0f32
+
+        let y_start = if cy0 > 0i32 { cy0 - 1i32 } else { 0i32 }
+        let y_end = if cy0 < max_cy { cy0 + 1i32 } else { max_cy }
+        let x_start = if cx0 > 0i32 { cx0 - 1i32 } else { 0i32 }
+        let x_end = if cx0 < max_cx { cx0 + 1i32 } else { max_cx }
+
+        for ny in y_start..=y_end {
+            let row = ny.to_u64() * GRID_W
+            for nx in x_start..=x_end {
+                let head = scratch[row + nx.to_u64()]
+                loop (j: u32 = head) {
+                    if j == EMPTY_CELL {
+                        break
+                    }
+                    let ju = j.to_u64()
+                    if ju != i {
+                        let pj = drops[ju]
+                        let dx = pj.x - pi.x
+                        let dy = pj.y - pi.y
+                        let d2 = dx * dx + dy * dy
+                        if d2 < r2 && d2 > 0.00000025f32 {
+                            let d = std.f32.sqrt(d2)
+                            let q = d * inv_r
+                            let inv_d = 1.0f32 / d
+                            let nx_dir = dx * inv_d
+                            let ny_dir = dy * inv_d
+                            let w = 1.0f32 - q
+
+                            // Broad soft repulsion prevents tensile clumping & flat knots
+                            let rep = if q < 0.78f32 {
+                                let p = (0.78f32 - q) / 0.78f32
+                                -pressure_k * p * (0.45f32 + p)
+                            } else {
+                                0.0f32
+                            }
+                            // Gentle outer-ring cohesion pulls lobes & bridges smoothly together
+                            let coh = if q > 0.56f32 {
+                                cohesion_k * w * (q - 0.56f32)
+                            } else {
+                                0.0f32
+                            }
+                            let f = rep + coh
+                            fx = fx + nx_dir * f
+                            fy = fy + ny_dir * f
+
+                            let vw = w * w
+                            vdx = vdx + (pj.vx - pi.vx) * vw
+                            vdy = vdy + (pj.vy - pi.vy) * vw
+                            wsum = wsum + vw
+                            neighbors = neighbors + w
+                        }
+                    }
+                    continue(scratch[GRID_CELLS + ju])
+                }
+            }
+        }
+
+        // Normalize force softly by neighbor crowd so dense interiors stay smooth
+        let force_scale = if neighbors > 14.0f32 { 14.0f32 / neighbors } else { 1.0f32 }
+        let nvx = pi.vx + std.f32.clamp(fx * force_scale, -24.0f32, 24.0f32) * dt
+        let nvy = pi.vy + std.f32.clamp(fy * force_scale, -24.0f32, 24.0f32) * dt
+        if wsum > 0.0001f32 {
+            let blend = std.f32.min(visc_k * dt * 60.0f32, 0.36f32)
+            let inv_w = blend / wsum
+            nvx = nvx + vdx * inv_w
+            nvy = nvy + vdy * inv_w
+        }
+        drops[i] = Particle {
+            x: pi.x
+            y: pi.y
+            vx: nvx
+            vy: nvy
+        }
+    }
+}
+
+priv fn orbit(mut drops: [Particle], time: f32, dt: f32) {
+    let count = drops.len()
+    let n_groups = 6u64
+    for i in 0..count {
+        let p = drops[i]
+        let g = (i % n_groups).to_f32()
+        // Organic satellite droplets positioned clearly outside the main two-lobe mass
+        let ang = (g / n_groups.to_f32()) * std.f32.TAU + 0.55f32 + std.f32.sin(time * 0.34f32 + g * 1.9f32) * 0.18f32
+        let rx_base = 0.88f32 + 0.14f32 * std.f32.cos(g * 2.3f32 + 0.4f32)
+        let ry_base = 0.52f32 + 0.12f32 * std.f32.sin(g * 1.7f32 + time * 0.42f32)
+        let tx = std.f32.cos(ang) * rx_base
+        let ty = std.f32.sin(ang) * ry_base
+        let dx = tx - p.x
+        let dy = ty - p.y
+        let pull = 4.2f32 * dt
+        drops[i] = Particle {
+            x: p.x
+            y: p.y
+            vx: p.vx + dx * pull
+            vy: p.vy + dy * pull
+        }
+    }
+}
+
+priv fn drift(mut drops: [Particle], hand: Hand, time: f32, dt: f32) {
+    let count = drops.len()
+    let spray_n = if count > SPRAY { SPRAY } else { 0u64 }
+    let core_len = if count > spray_n { count - spray_n } else { 1u64 }
+
+    // Sleek dual-lobe silhouette with a thin S-curved connecting ribbon (matching reference)
+    let sway = std.f32.sin(time * 0.55f32) * 0.045f32
+    let ax = -0.44f32 + std.f32.cos(time * 0.43f32) * 0.03f32
+    let ay = 0.06f32 + std.f32.sin(time * 0.51f32) * 0.04f32
+    let bx = 0.44f32 - std.f32.cos(time * 0.39f32) * 0.03f32
+    let by = -0.04f32 + std.f32.cos(time * 0.47f32) * 0.04f32
+
+    let bridge_n = core_len / 6u64
+    let lobe_n = (core_len - bridge_n) / 2u64
+    let damp = std.f32.exp(-2.85f32 * dt)
+    let spray_damp = std.f32.exp(-2.2f32 * dt)
+    let soft_x = std.f32.max(hand.aspect * 0.84f32, 0.82f32)
+    let soft_y = 0.78f32
+    let bound_x = std.f32.max(hand.aspect * 0.96f32, 0.94f32)
+    let bound_y = 0.95f32
+    let hand_speed2 = hand.vx * hand.vx + hand.vy * hand.vy
+    let max_speed = 3.0f32
+    let max_speed2 = max_speed * max_speed
+
+    for i in 0..count {
+        let p = drops[i]
+        let vx = p.vx
+        let vy = p.vy
+
+        if i >= spray_n {
+            let ci = i - spray_n
+            let tx = 0.0f32
+            let ty = 0.0f32
+            let k = 2.85f32
+            if ci < bridge_n {
+                // Thin sweeping bridge linking lower-left lobe to upper-right lobe
+                let u = ci.to_f32() / std.f32.max(bridge_n.to_f32(), 1.0f32)
+                tx = std.f32.lerp(ax + 0.04f32, bx - 0.04f32, u)
+                let arc = std.f32.sin(u * std.f32.PI) * (-0.28f32 + sway)
+                ty = std.f32.lerp(ay - 0.16f32, by + 0.18f32, u) + arc
+                k = 5.2f32
+            } else if ci < bridge_n + lobe_n {
+                // Left sculpted vertical-oval lobe with gentle organic bulge
+                let li = ci - bridge_n
+                let u = li.to_f32() / std.f32.max(lobe_n.to_f32(), 1.0f32)
+                let theta = u * std.f32.TAU * 13.0f32 + time * 0.16f32
+                let rad = std.f32.sqrt(u) * 0.15f32
+                let lobe_tilt = std.f32.sin(theta) * 0.055f32
+                tx = ax + std.f32.cos(theta) * rad * 0.72f32 + lobe_tilt
+                ty = ay + std.f32.sin(theta) * rad * 1.48f32
+                k = 3.2f32
+            } else {
+                // Right sculpted vertical-oval lobe
+                let ri = ci - bridge_n - lobe_n
+                let u = ri.to_f32() / std.f32.max(lobe_n.to_f32(), 1.0f32)
+                let theta = u * std.f32.TAU * 13.0f32 - time * 0.15f32
+                let rad = std.f32.sqrt(u) * 0.16f32
+                let lobe_tilt = -std.f32.sin(theta) * 0.055f32
+                tx = bx + std.f32.cos(theta) * rad * 0.74f32 + lobe_tilt
+                ty = by + std.f32.sin(theta) * rad * 1.52f32
+                k = 3.2f32
+            }
+
+            let anchor_scale = if hand.down != 0u32 { 0.30f32 } else { 1.0f32 }
+            vx = vx + (tx - p.x) * k * anchor_scale * dt
+            vy = vy + (ty - p.y) * k * anchor_scale * dt
+        }
+
+        // Gentle organic liquid shimmer
+        let wave = std.f32.sin(p.x * 3.8f32 + time * 1.05f32) * std.f32.cos(p.y * 3.4f32 - time * 0.82f32)
+        vx = vx + wave * 0.075f32 * dt
+        vy = vy + std.f32.sin(p.x * 2.9f32 - time * 0.9f32) * 0.065f32 * dt
+
+        // Pointer hold stretches a glossy mass & tendril toward cursor
+        let hdx = hand.x - p.x
+        let hdy = hand.y - p.y
+        let hd2 = hdx * hdx + hdy * hdy
+        if hand.down != 0u32 {
+            let pull_r = 0.88f32
+            let spray_scale = if i < spray_n { 0.45f32 } else { 1.0f32 }
+            if hd2 < pull_r * pull_r {
+                let hd = std.f32.sqrt(hd2 + 0.025f32)
+                let falloff = 1.0f32 - std.f32.min(hd / pull_r, 1.0f32)
+                let stretch_k = (7.2f32 * falloff + 2.1f32) * spray_scale * dt
+                vx = vx + (hdx / hd) * stretch_k + hand.vx * 0.16f32 * falloff * spray_scale
+                vy = vy + (hdy / hd) * stretch_k + hand.vy * 0.16f32 * falloff * spray_scale
+            } else {
+                let inv_h = 1.0f32 / std.f32.sqrt(hd2 + 0.08f32)
+                vx = vx + hdx * inv_h * 1.65f32 * spray_scale * dt
+                vy = vy + hdy * inv_h * 1.65f32 * spray_scale * dt
+            }
+        } else if hand_speed2 > 0.0001f32 && hd2 < 0.22f32 {
+            let hd = std.f32.sqrt(hd2)
+            let w = 1.0f32 - hd / 0.469f32
+            if w > 0.0f32 {
+                let stir = w * w * 0.46f32
+                vx = vx + hand.vx * stir
+                vy = vy + hand.vy * stir
+            }
+        }
+
+        // Soft organic cushion prevents flat wall edges on splash or pull
+        if p.x > soft_x {
+            vx = vx - (p.x - soft_x) * 14.0f32 * dt
+        } else if p.x < -soft_x {
+            vx = vx - (p.x + soft_x) * 14.0f32 * dt
+        }
+        if p.y > soft_y {
+            vy = vy - (p.y - soft_y) * 14.0f32 * dt
+        } else if p.y < -soft_y {
+            vy = vy - (p.y + soft_y) * 14.0f32 * dt
+        }
+
+        let d_fac = if i < spray_n { spray_damp } else { damp }
+        vx = vx * d_fac
+        vy = vy * d_fac
+        let s2 = vx * vx + vy * vy
+        if s2 > max_speed2 {
+            let s = max_speed / std.f32.sqrt(s2)
+            vx = vx * s
+            vy = vy * s
+        }
+
+        let nx = p.x + vx * dt
+        let ny = p.y + vy * dt
+
+        if nx > bound_x {
+            nx = bound_x
+            vx = -std.f32.abs(vx) * 0.35f32
+        } else if nx < -bound_x {
+            nx = -bound_x
+            vx = std.f32.abs(vx) * 0.35f32
+        }
+        if ny > bound_y {
+            ny = bound_y
+            vy = -std.f32.abs(vy) * 0.35f32
+        } else if ny < -bound_y {
+            ny = -bound_y
+            vy = std.f32.abs(vy) * 0.35f32
+        }
+
+        drops[i] = Particle {
+            x: nx
+            y: ny
+            vx: vx
+            vy: vy
+        }
+    }
+}
+
+pub fn move_fluid(
+    mut drops: [Particle],
+    mut scratch: [u32],
+    hand: Hand,
+    time: f32,
+    dt: f32,
+) {
+    let clamped_dt = std.f32.clamp(dt, 0.001f32, 0.032f32)
+    let radius = reach(drops.len())
+    let n = if drops.len() > SPRAY { SPRAY } else { 0u64 }
+    if n > 0u64 {
+        share_momentum(mut drops[..n], mut scratch, radius * 0.65f32, 2.2f32, 1.8f32, 0.14f32, clamped_dt)
+        orbit(mut drops[..n], time, clamped_dt)
+    }
+    share_momentum(mut drops[n..], mut scratch, radius, 3.2f32, 1.15f32, 0.16f32, clamped_dt)
+    drift(mut drops, hand, time, clamped_dt)
+}
+
+pub fn init_fluid_state(mut drops: [Particle], seed: u32) {
+    let count = drops.len()
+    let spray_n = if count > SPRAY { SPRAY } else { 0u64 }
+    let core_n = if count > spray_n { count - spray_n } else { 1u64 }
+    let rng = if seed == 0u32 { 13379123u32 } else { seed }
+
+    // 6 compact glossy satellite droplet clusters outside the main two-lobe mass
+    for i in 0..spray_n {
+        let g = (i % 6u64).to_f32()
+        let ang = (g / 6.0f32) * std.f32.TAU + 0.55f32
+        let rx_base = 0.88f32 + 0.14f32 * std.f32.cos(g * 2.3f32 + 0.4f32)
+        let ry_base = 0.52f32 + 0.12f32 * std.f32.sin(g * 1.7f32)
+        let gx = std.f32.cos(ang) * rx_base
+        let gy = std.f32.sin(ang) * ry_base
+        let a = rng_unit(mut rng) * std.f32.TAU
+        let r = std.f32.sqrt(rng_unit(mut rng)) * 0.018f32
+        drops[i] = Particle {
+            x: gx + std.f32.cos(a) * r
+            y: gy + std.f32.sin(a) * r
+            vx: 0.0f32
+            vy: 0.0f32
+        }
+    }
+
+    let bridge_n = core_n / 6u64
+    let lobe_n = (core_n - bridge_n) / 2u64
+    for i in spray_n..count {
+        let ci = i - spray_n
+        let x = 0.0f32
+        let y = 0.0f32
+        if ci < bridge_n {
+            let u = ci.to_f32() / std.f32.max(bridge_n.to_f32(), 1.0f32)
+            x = std.f32.lerp(-0.40f32, 0.40f32, u) + (rng_unit(mut rng) - 0.5f32) * 0.03f32
+            y = std.f32.lerp(-0.10f32, 0.14f32, u) - std.f32.sin(u * std.f32.PI) * 0.28f32 + (rng_unit(mut rng) - 0.5f32) * 0.03f32
+        } else if ci < bridge_n + lobe_n {
+            let li = ci - bridge_n
+            let u = li.to_f32() / std.f32.max(lobe_n.to_f32(), 1.0f32)
+            let theta = u * std.f32.TAU * 13.0f32
+            let rad = std.f32.sqrt(u) * 0.15f32
+            x = -0.44f32 + std.f32.cos(theta) * rad * 0.72f32 + std.f32.sin(theta) * 0.055f32
+            y = 0.06f32 + std.f32.sin(theta) * rad * 1.48f32
+        } else {
+            let ri = ci - bridge_n - lobe_n
+            let u = ri.to_f32() / std.f32.max(lobe_n.to_f32(), 1.0f32)
+            let theta = u * std.f32.TAU * 13.0f32
+            let rad = std.f32.sqrt(u) * 0.16f32
+            x = 0.44f32 + std.f32.cos(theta) * rad * 0.74f32 - std.f32.sin(theta) * 0.055f32
+            y = -0.04f32 + std.f32.sin(theta) * rad * 1.52f32
+        }
+        let vx = (rng_unit(mut rng) - 0.5f32) * 0.04f32
+        let vy = (rng_unit(mut rng) - 0.5f32) * 0.04f32
+        drops[i] = Particle {
+            x: x
+            y: y
+            vx: vx
+            vy: vy
+        }
+    }
+}
+
+pub fn splash_fluid(mut drops: [Particle], sx: f32, sy: f32, strength: f32, seed: u32) {
+    let count = drops.len()
+    let rng = if seed == 0u32 { 987654321u32 } else { seed }
+    for i in 0..count {
+        let p = drops[i]
+        let dx = p.x - sx
+        let dy = p.y - sy
+        let d = std.f32.sqrt(dx * dx + dy * dy + 0.004f32)
+        let nx = dx / d
+        let ny = dy / d
+        let jitter = 0.65f32 + rng_unit(mut rng) * 0.95f32
+        let angle_j = (rng_unit(mut rng) - 0.5f32) * 0.6f32
+        let ca = std.f32.cos(angle_j)
+        let sa = std.f32.sin(angle_j)
+        let rx = nx * ca - ny * sa
+        let ry = nx * sa + ny * ca
+        let falloff = 1.0f32 / (1.0f32 + d * 1.35f32)
+        let spray_boost = if i < SPRAY { 1.45f32 } else { 1.0f32 }
+        let kick = strength * falloff * jitter * spray_boost
+        drops[i] = Particle {
+            x: p.x
+            y: p.y
+            vx: p.vx + rx * kick
+            vy: p.vy + ry * kick
+        }
+    }
+}
+
+@export("fluid_count")
+pub fn fluid_count() -> u32 {
+    PARTICLE_COUNT.to_u32()
+}
+
+@export("fluid_spray")
+pub fn fluid_spray() -> u32 {
+    SPRAY.to_u32()
+}
+
+@export("fluid_stride")
+pub fn fluid_stride() -> u32 {
+    4u32
+}
+
+@export("fluid_scratch_len")
+pub fn fluid_scratch_len() -> u32 {
+    SCRATCH_LEN.to_u32()
+}
+
+@export("fluid_init")
+pub fn fluid_init(mut drops: [Particle], seed: u32) {
+    init_fluid_state(mut drops, seed)
+}
+
+@export("fluid_step")
+pub fn fluid_step(
+    mut drops: [Particle],
+    mut scratch: [u32],
+    hx: f32,
+    hy: f32,
+    hvx: f32,
+    hvy: f32,
+    down: u32,
+    aspect: f32,
+    time: f32,
+    dt: f32,
+) {
+    let hand = Hand {
+        x: hx
+        y: hy
+        vx: hvx
+        vy: hvy
+        down: down
+        aspect: aspect
+    }
+    move_fluid(mut drops, mut scratch, hand, time, dt)
+}
+
+@export("fluid_splash")
+pub fn fluid_splash(mut drops: [Particle], sx: f32, sy: f32, strength: f32, seed: u32) {
+    splash_fluid(mut drops, sx, sy, strength, seed)
+}
