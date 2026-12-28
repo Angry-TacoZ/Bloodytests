@@ -25,6 +25,33 @@ There were no Blood, page or tuning rounds.
    checking whether writes or WSL were denied. This was an error in
    interpreting the rejection. The specific part that triggered it is unknown.
 
+### Why the attempt stopped
+
+**Confirmed cause of the premature stop.** I treated rejection of the
+whole command as proof that Windows denied writes or WSL access.
+Step 4 required evidence of one of those denials. Because the command
+never started, it established neither. I should have checked each
+operation independently before declaring the environment blocked.
+
+**Suspected trigger.** The command included recursive, forced deletion
+of every item outside a short keep list in the proposed clone. That
+operation is a plausible reason for the policy rejection. The response
+did not identify a rule or subcommand, so the trigger remains unknown.
+
+**Evidence from the later diagnosis.** A fresh clone under the same
+parent directory succeeded. WSL reported the Blood version, the existing
+Muse project passed its native checks, and Chromium saved a screenshot.
+Those results show that the tools worked when tested separately.
+The later PATH quoting error and missing Python Playwright package
+could have interrupted setup further along. Neither caused the original
+rejection because the shell never started.
+
+**Prevention.** Run each setup check separately and record its outcome.
+For future benchmark instructions, consider the tested Git sparse
+checkout procedure below in the [setup notes](Bloodlearnings.md#setup-that-works).
+It kept other entries out of the working tree without requiring deletion.
+The blind run did not use this procedure.
+
 ## Result, verified
 
 | Gate | Original attempt |

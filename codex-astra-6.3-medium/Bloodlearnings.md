@@ -11,6 +11,19 @@ Git sparse checkout placed only `AGENTS.md`, `README.md`, `assets` and
 original deletion step. The original combined command was rejected with
 `rejected: blocked by policy`.
 
+The diagnostic checkout used these commands with `$p` set to a fresh
+destination. Each command succeeded and Git reported a clean working tree.
+
+```powershell
+git clone --no-checkout https://github.com/Angry-TacoZ/Bloodytests.git $p
+git -C $p sparse-checkout set --no-cone '/AGENTS.md' '/README.md' '/assets/'
+git -C $p checkout
+git -C $p status --short
+```
+
+Git history still contains the other versions. The fairness rule against
+inspecting them remains necessary.
+
 From PowerShell, this command selected the installed Blood toolchain and
 Clang wrapper successfully. An earlier invocation lost the PATH quoting
 and Bash reported a syntax error at a parenthesis.
