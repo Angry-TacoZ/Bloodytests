@@ -53,6 +53,10 @@ of machine setup declared.
   [Bloodlearnings.md](muse-ember-1.1/Bloodlearnings.md).
   Blood 0.0.25, WebAssembly module 7,490 bytes.
 
+- [Codex Astra 6.3 Medium](codex-astra-6.3-medium/Bloodeval.md) — **Failed during setup, 0/5 gates passed.**
+  Blood version unverified during the attempt (0.0.25 in later diagnostics).
+  No WebAssembly module was produced.
+
 ## Add a new version
 
 Read [AGENTS.md](AGENTS.md) first. It holds the identical
