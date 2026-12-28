@@ -108,6 +108,26 @@ What actually consumed the cycles:
   Missing at round 3: one single large blob (the whole
   point of the reference). Round 4 targets exactly that.
 
+## Media evidence
+
+- `reference.png`: user-provided screenshot of the site
+  WebAssembly section (2026-12-28 chat). Exception to the
+  AGENTS.md self-capture procedure: this first version
+  received the reference from the user. Later agents
+  screenshot the site themselves.
+- `shots/idle.png`, `shots/splash.png`, `shots/pull.png`,
+  `shots/settle.png`, `shots/phone.png`: headless drive
+  captures against the localhost server, 2026-12-28.
+  Zero console messages in the capture run.
+- `demo.mp4`: about 8-second screen recording from the
+  same drive: idle, click splash, hold pull, release.
+
+![Idle](shots/idle.png)
+
+![Pull, held](shots/pull.png)
+
+![Phone](shots/phone.png)
+
 ## Size of the build, for planning next time
 
 - Blood simulation core: about 270 lines including
