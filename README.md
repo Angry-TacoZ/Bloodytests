@@ -44,6 +44,10 @@ of machine setup declared.
 
 ## Versions
 
+- [codex-gpt-6](codex-gpt-6/) — Codex GPT-6 example. Blood 0.0.25, WebAssembly module 11,251 bytes.
+  **5/5 gates on an assisted retry.** Two setup stops at 0/5 preceded the owner-suggested sparse checkout.
+  [Evaluation and both follow-up prompts](codex-gpt-6/Bloodeval.md) · [Learnings](codex-gpt-6/Bloodlearnings.md) · [Demo](codex-gpt-6/demo.mp4)
+
 - [muse-ember-1.1](muse-ember-1.1/) — Muse ember 1.1 example.
   Open `muse-ember-1.1/index.html` in a browser. No server
   needed. The Blood program is embedded in the page.
