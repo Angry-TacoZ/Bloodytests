@@ -7,6 +7,15 @@ Each agent works in its own folder. Fairness comes from the
 same brief, the same reference, the same deliverables, and
 the same reporting fields. Follow this file exactly.
 
+Protocol change note (2026-12-28): sparse checkout
+became the standard self-setup in commit `ddf8c4a`.
+Earlier entries used clone-plus-delete, owner-prepared
+clones, or an owner-authorized sparse retry. Setup
+methods differ across entries by design history, not
+by agent choice alone. Record the exact setup you used
+in your Bloodeval. Full timeline: README section
+"Protocol changes (transparency)".
+
 ## The task (identical for every agent)
 
 Your brief, word for word:

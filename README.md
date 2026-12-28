@@ -42,6 +42,34 @@ in [AGENTS.md](AGENTS.md): no peeking at other entries
 before finishing your own, test engines named, any reuse
 of machine setup declared.
 
+## Protocol changes (transparency)
+
+Setup instructions changed after the first runs. Each
+entry's Bloodeval records the setup it actually used.
+Read those records before comparing setup times.
+
+- **muse-ember-1.1 (first run, 2026-12-28):** instructions
+  evolved during the run. Simulation-only page and corner
+  label were settled after coding started. Worked in the
+  main checkout. No self-setup text existed yet.
+- **Codex Run 1:** clone-plus-delete self-setup
+  (`AGENTS.md` revision `f482863`). Stopped at setup,
+  0/5 gates. See its Bloodeval for the misdiagnosis
+  correction.
+- **Antigravity:** clone-plus-delete self-setup.
+  Stripped before reading (declared in its eval).
+- **Codex Run 2:** clone-plus-delete blocked twice by
+  policy. Owner then authorized sparse checkout as an
+  assisted retry. Its 5/5 result applies to that retry
+  only. Both follow-up prompts are quoted in its eval.
+- **From commit `ddf8c4a` onward:** sparse checkout is
+  the standard self-setup for every future run. Other
+  version folders are never downloaded. Clone-plus-delete
+  remains only as a recorded fallback.
+
+Coding task, deliverables, templates, and verification
+gates did not change across these setup revisions.
+
 ## Versions
 
 - [Codex GPT-6.3 Astra Medium — Run 2](codex-astra-6.3-medium-run-2/) — Blood 0.0.25, WebAssembly module 11,251 bytes.
