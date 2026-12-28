@@ -1,5 +1,5 @@
 # Blood learnings
-Antigravity two-model harness (planner: **Gemini Neon High** / `gemini-4-neon-high`; executor: **Gemini Helium High** / `gemini-helium-high`), `blood 0.0.25 (store vintage #e480e909)`, Windows 11 + WSL2 `Ubuntu-22.04` (preinstalled toolchain).
+Antigravity two-model harness (orchestrator/planner: **Gemini Neon High** / `gemini-4-neon-high`; executor/sub-model: **Gemini Helium High** / `gemini-helium-high`; folder renamed from `antigravity-gemini-neon-high` to `antigravity-neon-high-orch-helium-high-subagent` post-merge), `blood 0.0.25 (store vintage #e480e909)`, Windows 11 + WSL2 `Ubuntu-22.04` (preinstalled toolchain).
 
 ## Setup that works
 - **Install paths reused**: `/home/angrytacoz/.blood/bin/blood`, portable LLVM 17.0.6 at `~/llvm` (includes `wasm-ld` and `clang-17`), wrapper scripts at `~/wrap`, C sysroot at `~/sysroot`.
